@@ -97,35 +97,6 @@ document.querySelector('#home h1').onclick = e => {
   openPanel('egg');
 };
 $('egg').querySelector('button').onclick = back;
-
-// invito a installare: compare solo su telefono e solo se l'app e' aperta nel browser
-const UA = navigator.userAgent;
-const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
-const ANDROID = /Android/.test(UA);
-const fromIcon = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
-let installer = null, installed = false, noInstall = false;
-function installCard() {
-  const show = (IOS || ANDROID) && !fromIcon() && !noInstall && window.top === window.self;
-  $('install').hidden = !show;
-  if (!show) return;
-  $('install-title').textContent = installed ? 'L’app è installata' : 'Per usare l’app in full screen, installa l’app';
-  $('install-how').textContent = installed ? 'Aprila dalla sua icona.' : installer ? '' :
-    IOS ? 'In Safari tocca Condividi (può stare sotto i tre puntini), poi “Aggiungi alla schermata Home”.'
-        : 'Apri il menu ⋮ del browser e scegli “Installa” (non “Crea scorciatoia”).';
-  $('install-go').hidden = installed || !installer;
-}
-// Android: il browser avvisa quando si può installare, e il tasto apre la sua finestra
-addEventListener('beforeinstallprompt', e => { if (!ANDROID) return; e.preventDefault(); installer = e; installed = false; installCard() });
-addEventListener('appinstalled', () => { installer = null; installed = true; installCard() });
-$('install-go').onclick = async () => {
-  const p = installer; if (!p) return;
-  installer = null;
-  try { p.prompt(); await p.userChoice } catch (e) {}
-  installCard();
-};
-$('install-no').onclick = () => { noInstall = true; installCard() };
-if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(l => { if (l.length) { installed = true; installCard() } }).catch(() => {});
-installCard();
 const progress = (n, tot) => `<div class="bar"><i style="width:${tot ? 100 * n / tot : 0}%"></i></div>`;
 
 // le sezioni della schermata principale: per aggiungerne una basta una riga
