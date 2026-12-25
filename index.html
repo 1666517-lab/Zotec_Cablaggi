@@ -1,108 +1,104 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Cablaggio quadro passo-passo</title>
-<meta name="claude:search" content="Guida mobile al cablaggio di un quadro elettrico. Si seguono i collegamenti uno alla volta su un disegno zoomabile, con menu laterale dei passi, azzeramento e vista dello schema completo.">
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Cantiere FV</title>
+<meta name="claude:search" content="App da cantiere per installatori di impianti fotovoltaici. Si sceglie tra la guida al cablaggio dei quadri passo per passo, con cavi animati, e i manuali PDF degli apparati, consultabili anche senza rete.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#17232b"><meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>
-:root{--bg:#e6e9ea;--card:#fff;--ink:#17232b;--line:#c5cdd1;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11191e;--card:#1b272e;--ink:#eef3f5;--line:#34454f;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#11191e;--card:#1b272e;--ink:#eef3f5;--line:#34454f;color-scheme:dark}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-.bar{display:flex;gap:6px;padding:6px}.bar button{flex:1}
-button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 8px}
-.on{background:var(--ink);color:var(--bg)}#menu{flex:0 0 52px;font-size:22px;line-height:1}
-#stage{flex:1;min-height:0;position:relative;background:#fff}#s{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}#mini{position:absolute;top:6px;right:6px;width:84px;height:160px;background:#fffe;border:2px solid #17232b;border-radius:6px}
-summary{font-weight:600;padding:8px 2px;cursor:pointer}.head{border-top:3px solid var(--ink);margin-top:14px;padding-top:8px;font-size:17px;font-weight:700}#open{padding:6px 8px;width:100%;display:flex;justify-content:space-between;margin-bottom:4px}
-#info{background:var(--card);padding:6px 10px;flex:none;overflow:auto;border-left:10px solid}.warn{background:#ffcf33;color:#17232b;padding:4px 8px;margin-top:4px}
-#veil{position:fixed;inset:0;background:#0008;z-index:2}
-aside{position:fixed;top:0;bottom:0;left:0;width:min(86%,380px);background:var(--bg);z-index:3;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))}
-aside button{display:block;width:100%;text-align:left;margin-bottom:4px}#list button{border-left-width:10px}h2{font-size:14px;margin:14px 0 6px}
-#end{position:fixed;left:16px;right:16px;top:30%;background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:18px;z-index:1;text-align:center}
-#end button{margin:4px}[hidden]{display:none!important}
-</style></head><body>
-<div class="bar"><button id="menu" aria-label="Apri il menu">☰</button><button id="mg">Guida</button><button id="ms">Schema completo</button></div>
-<div id="stage"><svg id="s" aria-label="Disegno del quadro"></svg><svg id="mini" role="button" aria-label="Mappa del quadro"></svg></div>
-<div id="info" aria-live="polite"><button id="open"><b id="count"></b><span>Tutti i passi ▸</span></button><div id="txt"></div></div>
-<div class="bar" id="nav"><button id="prev">Indietro</button><button id="done" class="on">Fatto, avanti</button><button id="next">Salta</button></div>
-<div id="end" hidden><p><b>Cablaggio completato.</b><br>Tutti i passi risultano fatti.</p><button id="again" class="on">Ricomincia da capo</button><button id="see">Vedi lo schema</button></div>
-<div id="veil" hidden></div>
-<aside id="drawer" hidden aria-label="Menu"><button id="close">✕ Chiudi</button><button id="swap">Cambia quadro ▾</button><div id="projects" hidden></div><button id="reset">Azzera la guida</button></aside>
-<aside id="steps" hidden aria-label="Passi dello schema"><button id="close2">✕ Chiudi</button><div class="head" id="head"></div><div id="list"></div></aside>
-<script>
-let D,N=0,file,LIST=[];
-const COL={M:'#754719',N:'#111',G:'#8a8a8a',B:'#1b0fe8',T:'#3a9d23'},$=id=>document.getElementById(id);
-let done=new Set(),sel=0,mode='g',v={x:0,y:0,w:800},moved=false,armed=false;
-const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,x)=>{try{localStorage.setItem(k,x)}catch(e){}};
-const save=()=>put('stato:'+file,JSON.stringify({done:[...done],sel}));
-const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
-const lbl=k=>k.replace(/ (alto|basso)$/,'').replace(/\.\d$/,'');
-const C=id=>D.comps.find(c=>c.id===id),nm=e=>C(e[0]).name+' '+lbl(e[1]),pos=([i,k])=>[C(i).x+C(i).t[k][0],C(i).y+C(i).t[k][1]];
-const segs=c=>[c,...(c.x||[])],pts=c=>segs(c).flatMap(s=>s.p);
-const ratio=()=>($('s').clientHeight||1)/($('s').clientWidth||1),unit=()=>v.w/($('s').clientWidth||1);
-function box(p,pad,min=0){const x=p.map(q=>q[0]),y=p.map(q=>q[1]),a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y),w=Math.max(b-a+pad,(d-c+pad)/ratio(),min);v={x:(a+b-w)/2,y:(c+d-w*ratio())/2,w}}
-const all=()=>D.comps.flatMap(c=>[[c.x,c.y],[c.x+c.w,c.y+c.h]]).concat(D.cab.flatMap(pts));
-const pair=c=>[c.a[0],c.b[0]].sort().join('|');let shown='';
-const corners=c=>[[c.x,c.y-16],[c.x+c.w,c.y+c.h]];
-const frame=()=>{if(mode!=='g')return box(all(),30);const c=D.cab[sel];box(D.cab.filter(d=>pair(d)===pair(c)).flatMap(pts).concat(corners(C(c.a[0])),corners(C(c.b[0]))),50,420)};
-const view=()=>$('s').setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.w*ratio()}`);
-const line=(c,w,o,col,dash)=>segs(c).map(s=>`<polyline points="${s.p.join(' ')}" fill="none" stroke="${col||COL[s.c]}" stroke-width="${w}" opacity="${o}" stroke-linejoin="round" ${dash?'stroke-dasharray="7 5"':''}/>`).join('');
-function draw(){
-if(!D)return;
-if(!moved)frame();view();
-const g=mode==='g',cur=D.cab[sel],u=unit();
-let h=D.comps.map(c=>(c.img?`<image href="${c.img}" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`:`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="#eee" stroke="#333"/>`)).join('');
-const names=D.comps.map(c=>`<text x="${c.x+c.w/2}" y="${c.y-4}" font-size="${Math.max(10,Math.min(16,12*u))}" font-weight="600" text-anchor="middle" fill="#17232b" stroke="#fff" stroke-width="${3*u}" paint-order="stroke">${esc(c.name)}</text>`).join('');
-D.cab.forEach(c=>{if(!g)h+=line(c,Math.max(2.5,1.5*u),1);else if(c!==cur&&done.has(c.id))h+=line(c,3,.3)});
-if(!g){if(u<1)D.comps.forEach(c=>{for(const k in c.t){const[x,y]=pos([c.id,k]);h+=`<text x="${x}" y="${y-7}" font-size="7" text-anchor="middle" stroke="#fff" stroke-width="2" paint-order="stroke">${esc(lbl(k))}</text>`}});$('s').innerHTML=h+names;$('mini').style.display='none';return}
-h+=names;const warns=[];
-[cur.a,cur.b].forEach(e=>{if(cur.txt)return;const o=D.cab.filter(c=>c!==cur&&[c.a,c.b].some(x=>x+''===e+''));if(o.length){o.forEach(c=>h+=line(c,4,.8,0,true));warns.push(`<div class="warn"><b>${o.length+1} conduttori in ${esc(nm(e))}</b>. Inserisci anche: ${o.map(c=>esc(c.f)+' verso '+esc(nm(c.a+''===e+''?c.b:c.a))).join(', ')}.</div>`)}});
-h+=line(cur,12,1,'#ffcf33')+line(cur,5,1);
-[cur.a,cur.b].forEach((e,i)=>{if(cur.txt)return;const[x,y]=pos(e);h+=`<circle cx="${x}" cy="${y}" r="${9*u}" fill="none" stroke="#17232b" stroke-width="${2.5*u}"/><text x="${x}" y="${y<C(e[0]).y+C(e[0]).h/2?y+24*u:y-13*u}" font-size="${14*u}" font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="${4*u}" paint-order="stroke">${esc(lbl(e[1]))}</text>`});
-$('s').innerHTML=h;mini()}
-function mini(){const p=all(),x=p.map(q=>q[0]),y=p.map(q=>q[1]),a=Math.min(...x),b=Math.min(...y),w=Math.max(...x)-a,H=Math.max(...y)-b,c=D.cab[sel];
-$('mini').style.display='';$('mini').setAttribute('viewBox',`${a-20} ${b-20} ${w+40} ${H+40}`);
-$('mini').innerHTML=D.comps.map(k=>`<rect x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" fill="${k.id===c.a[0]||k.id===c.b[0]?'#ffcf33':'#b8c2c7'}"/>`).join('')+line(c,22,1,'#d21f1f')+`<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.w*ratio()}" fill="none" stroke="#17232b" stroke-width="14"/>`}
-function info(){const c=D.cab[sel];$('info').style.borderColor=COL[c.c];
-$('count').textContent=`Passo ${sel+1} di ${N}${done.has(c.id)?' ✓':''}`;
-$('txt').innerHTML=`<b>${esc(c.f)}</b><br>`+(c.txt?esc(c.txt):`Da: ${esc(nm(c.a))}<br>A: ${esc(nm(c.b))}`);
-const o=[c.a,c.b].filter(e=>!c.txt&&D.cab.some(d=>d!==c&&[d.a,d.b].some(x=>x+''===e+'')));
-o.forEach(e=>{const l=D.cab.filter(d=>d!==c&&[d.a,d.b].some(x=>x+''===e+''));$('txt').innerHTML+=`<div class="warn"><b>${l.length+1} conduttori in ${esc(nm(e))}</b>. Inserisci anche: ${l.map(d=>esc(d.f)+' verso '+esc(nm(d.a+''===e+''?d.b:d.a))).join(', ')}.</div>`})}
-function sizeInfo(){const el=$('info');if(!D||mode!=='g')return;const keep=sel;let h=0;el.style.height='auto';
-D.cab.forEach((c,i)=>{sel=i;info();h=Math.max(h,el.offsetHeight)});sel=keep;info();el.style.height=Math.min(h,innerHeight*.45)+'px'}
-addEventListener('resize',sizeInfo);
-function show(){const g=mode==='g';$('mg').className=g?'on':'';$('ms').className=g?'':'on';$('nav').hidden=$('info').hidden=!g;if(g)info();const k=D?mode+file+pair(D.cab[sel]):'';if(k!==shown)moved=false;shown=k;draw()}
-const go=i=>{sel=(i+N)%N;save();show()};
-const finish=()=>{$('end').hidden=done.size<N};
-function reset(){done.clear();sel=0;mode='g';save();$('end').hidden=true;drawer(false);show()}
-function drawer(open){$('drawer').hidden=$('veil').hidden=!open;armed=false;$('reset').textContent='Azzera la guida';if(!open)$('steps').hidden=true;else $('projects').hidden=true}
-function steps(){$('steps').hidden=$('veil').hidden=false;$('head').textContent=`Passi dello schema: ${done.size} di ${N} fatti`;
-const G=[...new Set(D.cab.map(c=>c.g))];
-$('list').innerHTML=G.map(g=>{const l=D.cab.map((c,i)=>[c,i]).filter(q=>q[0].g===g);return`<details ${g===D.cab[sel].g?'open':''}><summary>${esc(g)} (${l.filter(q=>done.has(q[0].id)).length}/${l.length})</summary>`+l.map(([c,i])=>`<button data-i="${i}" class="${i===sel?'on':''}" style="border-left-color:${COL[c.c]}">${done.has(c.id)?'✓ ':''}${i+1}. ${c.txt?esc(c.txt):esc(c.f+': '+nm(c.a)+' a '+nm(c.b))}</button>`).join('')+'</details>'}).join('')}
-$('menu').onclick=()=>drawer(true);$('open').onclick=steps;$('close2').onclick=()=>drawer(false);
-$('mini').onclick=()=>{moved=!moved;if(moved)box(all(),30);draw()};
-$('swap').onclick=()=>{$('projects').hidden=!$('projects').hidden;$('projects').innerHTML=LIST.map(p=>`<button data-f="${esc(p.file)}" class="${p.file===file?'on':''}">${esc(p.nome)}</button>`).join('')};
-$('projects').onclick=e=>{const b=e.target.closest('button');if(b){drawer(false);load(b.dataset.f).catch(()=>alert('Schema non disponibile offline: riapri l’app con la connessione.'))}};$('close').onclick=$('veil').onclick=()=>drawer(false);
-$('reset').onclick=()=>{if(armed)return reset();armed=true;$('reset').textContent='Tocca ancora per confermare l’azzeramento'};
-$('list').onclick=e=>{const b=e.target.closest('button');if(b){mode='g';$('end').hidden=true;drawer(false);go(+b.dataset.i)}};
-$('mg').onclick=()=>{mode='g';show()};$('ms').onclick=$('see').onclick=()=>{mode='s';$('end').hidden=true;show()};
-$('again').onclick=reset;$('prev').onclick=()=>go(sel-1);$('next').onclick=()=>go(sel+1);
-$('done').onclick=()=>{done.add(D.cab[sel].id);let i=sel;for(let k=1;k<=N;k++){const j=(sel+k)%N;if(!done.has(D.cab[j].id)){i=j;break}}go(i);finish()};
-const P=new Map();let tap=0,start;
-const dist=a=>Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),mid=a=>[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];
-function zoom(k,cx,cy){const r=$('s').getBoundingClientRect(),w=Math.max(100,Math.min(2500,v.w*k)),u=unit(),du=u-w/r.width;v.x+=(cx-r.left)*du;v.y+=(cy-r.top)*du;v.w=w;moved=true}
-const pan=(dx,dy)=>{v.x-=dx*unit();v.y-=dy*unit();moved=true};
-$('s').onpointerdown=e=>{$('s').setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);start=P.size===1?[e.clientX,e.clientY]:null};
-$('s').onpointermove=e=>{if(!P.has(e.pointerId))return;if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<8)return;start=null;
-const o=[...P.values()],was=P.get(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);const n=[...P.values()];
-if(n.length===1)pan(e.clientX-was[0],e.clientY-was[1]);else{const a=mid(o),b=mid(n);zoom(dist(o)/(dist(n)||1),a[0],a[1]);pan(b[0]-a[0],b[1]-a[1])}draw()};
-$('s').onpointerup=e=>{P.delete(e.pointerId);if(start){if(e.timeStamp-tap<300){moved=!moved;if(moved)box(all(),30);draw();tap=0}else tap=e.timeStamp}};
-$('s').onpointercancel=e=>P.delete(e.pointerId);
-$('s').onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87,e.clientX,e.clientY);draw()};
-new ResizeObserver(()=>draw()).observe($('s'));
-async function load(f){const d=window.EMBED||await(await fetch(f)).json();D=d;file=f;N=D.cab.length;done=new Set();sel=0;
-try{const t=JSON.parse(get('stato:'+f)||(f==='quadro-ac-backup.json'&&get('stato')));done=new Set(t.done);sel=Math.min(t.sel,N-1)||0}catch(e){}
-put('quadro',f);mode='g';$('end').hidden=true;show();sizeInfo();finish()}
-(async()=>{try{LIST=window.EMBED?[{file:'quadro-ac-backup.json',nome:'Quadro AC trifase con backup'}]:await(await fetch('progetti.json')).json();
-const f=get('quadro');await load(LIST.some(p=>p.file===f)?f:LIST[0].file);if(!window.EMBED)LIST.forEach(p=>fetch(p.file).catch(()=>{}))}catch(e){$('txt').textContent='Non riesco a caricare lo schema. Controlla la connessione e riapri l’app.'}})();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-</script></body></html>
+<meta name="theme-color" content="#14232d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cantiere">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+
+<!-- ===== Schermata principale ===== -->
+<section class="screen" id="home">
+  <header class="hero">
+    <h1>Cantiere FV</h1>
+    <p>Schemi dei quadri e manuali, anche senza rete</p>
+  </header>
+  <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <main class="page">
+    <button id="resume" class="resume" hidden></button>
+    <div id="sections"></div>
+    <p id="net" class="net"></p>
+  </main>
+</section>
+
+<!-- ===== Elenco quadri ===== -->
+<section class="screen" id="quadri">
+  <header class="top"><button class="icon back" aria-label="Indietro"></button><h2>Schemi dei quadri</h2></header>
+  <main class="page" id="qlist"></main>
+</section>
+
+<!-- ===== Guida al cablaggio ===== -->
+<section class="screen" id="guida">
+  <header class="top">
+    <button class="icon back" aria-label="Indietro"></button>
+    <button class="icon" id="menu" aria-label="Apri il menu"></button>
+    <div class="seg"><button id="mg">Guida</button><button id="ms">Schema completo</button></div>
+  </header>
+  <div id="rail" aria-label="Avanzamento per gruppo"></div>
+  <div id="stage">
+    <svg id="s" aria-label="Disegno del quadro"><g id="base"></g><g id="dyn"></g></svg>
+    <svg id="mini" role="button" aria-label="Mappa del quadro"></svg>
+    <div id="chip" hidden></div>
+    <div id="toast" role="status" hidden></div>
+  </div>
+  <div id="filters" hidden></div>
+  <div id="info" aria-live="polite">
+    <div class="inforow"><b id="count"></b><button id="open">Tutti i passi</button></div>
+    <div id="txt"></div>
+  </div>
+  <nav id="nav"><button id="prev">Indietro</button><button id="done">Fatto, avanti</button><button id="next">Salta</button></nav>
+  <div id="end" hidden>
+    <div id="confetti" aria-hidden="true"></div>
+    <div class="box">
+      <h3>Cablaggio completato</h3>
+      <p>Prima di dare tensione ricontrolla colori e serraggi.</p>
+      <button id="see" class="primary">Rivedi lo schema completo</button>
+      <button id="again">Ricomincia da capo</button>
+      <button id="tohome">Torna alla schermata principale</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Manuali ===== -->
+<section class="screen" id="manuali">
+  <header class="top"><button class="icon back" aria-label="Indietro"></button><h2>Manuali degli apparati</h2></header>
+  <main class="page">
+    <button id="all" class="wide">Scarica tutti per usarli senza rete</button>
+    <div id="mlist"></div>
+  </main>
+</section>
+
+<!-- ===== Lettore PDF ===== -->
+<section class="screen" id="pdf">
+  <header class="top"><button class="icon back" aria-label="Indietro"></button><h2 id="ptitle"></h2><span id="pnum"></span></header>
+  <div id="scroller"><div id="pages"></div></div>
+  <div id="pmsg" hidden></div>
+</section>
+
+<!-- ===== Pannelli laterali ===== -->
+<div id="veil"></div>
+<aside id="drawer" aria-label="Menu">
+  <button data-close>✕ Chiudi</button>
+  <button id="gohome">Schermata principale</button>
+  <button id="swap">Cambia quadro</button>
+  <button id="goman">Manuali degli apparati</button>
+  <button id="wake" role="switch"></button>
+  <button id="reset" class="danger">Azzera la guida</button>
+</aside>
+<aside id="steps" aria-label="Passi dello schema">
+  <button data-close>✕ Chiudi</button>
+  <h3 id="head"></h3>
+  <div id="list"></div>
+</aside>
+
+<div id="update" hidden><span>App aggiornata</span><button>Ricarica</button></div>
+<script src="app.js"></script>
+</body>
+</html>
