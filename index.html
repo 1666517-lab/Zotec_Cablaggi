@@ -12,8 +12,8 @@
 button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 8px}
 .on{background:var(--ink);color:var(--bg)}#menu{flex:0 0 52px;font-size:22px;line-height:1}
 #stage{flex:1;min-height:0;position:relative;background:#fff}#s{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none}#mini{position:absolute;top:6px;right:6px;width:84px;height:160px;background:#fffe;border:2px solid #17232b;border-radius:6px}
-summary{font-weight:600;padding:8px 2px;cursor:pointer}.head{border-top:3px solid var(--ink);margin-top:14px;padding-top:8px;font-size:17px;font-weight:700}#open{width:100%;display:flex;justify-content:space-between;margin-bottom:4px}
-#info{background:var(--card);padding:6px 10px;flex:0 0 min(230px,34%);overflow:auto;border-left:10px solid}.warn{background:#ffcf33;color:#17232b;padding:4px 8px;margin-top:4px}
+summary{font-weight:600;padding:8px 2px;cursor:pointer}.head{border-top:3px solid var(--ink);margin-top:14px;padding-top:8px;font-size:17px;font-weight:700}#open{padding:6px 8px;width:100%;display:flex;justify-content:space-between;margin-bottom:4px}
+#info{background:var(--card);padding:6px 10px;flex:none;overflow:auto;border-left:10px solid}.warn{background:#ffcf33;color:#17232b;padding:4px 8px;margin-top:4px}
 #veil{position:fixed;inset:0;background:#0008;z-index:2}
 aside{position:fixed;top:0;bottom:0;left:0;width:min(86%,380px);background:var(--bg);z-index:3;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))}
 aside button{display:block;width:100%;text-align:left;margin-bottom:4px}#list button{border-left-width:10px}h2{font-size:14px;margin:14px 0 6px}
@@ -26,7 +26,8 @@ aside button{display:block;width:100%;text-align:left;margin-bottom:4px}#list bu
 <div class="bar" id="nav"><button id="prev">Indietro</button><button id="done" class="on">Fatto, avanti</button><button id="next">Salta</button></div>
 <div id="end" hidden><p><b>Cablaggio completato.</b><br>Tutti i passi risultano fatti.</p><button id="again" class="on">Ricomincia da capo</button><button id="see">Vedi lo schema</button></div>
 <div id="veil" hidden></div>
-<aside id="drawer" hidden aria-label="Menu"><button id="close">✕ Chiudi</button><button id="swap">Cambia quadro ▾</button><div id="projects" hidden></div><button id="reset">Azzera la guida</button><div class="head" id="head"></div><div id="list"></div></aside>
+<aside id="drawer" hidden aria-label="Menu"><button id="close">✕ Chiudi</button><button id="swap">Cambia quadro ▾</button><div id="projects" hidden></div><button id="reset">Azzera la guida</button></aside>
+<aside id="steps" hidden aria-label="Passi dello schema"><button id="close2">✕ Chiudi</button><div class="head" id="head"></div><div id="list"></div></aside>
 <script>
 let D,N=0,file,LIST=[];
 const COL={M:'#754719',N:'#111',G:'#8a8a8a',B:'#1b0fe8',T:'#3a9d23'},$=id=>document.getElementById(id);
@@ -66,15 +67,18 @@ $('count').textContent=`Passo ${sel+1} di ${N}${done.has(c.id)?' ✓':''}`;
 $('txt').innerHTML=`<b>${esc(c.f)}</b><br>`+(c.txt?esc(c.txt):`Da: ${esc(nm(c.a))}<br>A: ${esc(nm(c.b))}`);
 const o=[c.a,c.b].filter(e=>!c.txt&&D.cab.some(d=>d!==c&&[d.a,d.b].some(x=>x+''===e+'')));
 o.forEach(e=>{const l=D.cab.filter(d=>d!==c&&[d.a,d.b].some(x=>x+''===e+''));$('txt').innerHTML+=`<div class="warn"><b>${l.length+1} conduttori in ${esc(nm(e))}</b>. Inserisci anche: ${l.map(d=>esc(d.f)+' verso '+esc(nm(d.a+''===e+''?d.b:d.a))).join(', ')}.</div>`})}
+function sizeInfo(){const el=$('info');if(!D||mode!=='g')return;const keep=sel;let h=0;el.style.height='auto';
+D.cab.forEach((c,i)=>{sel=i;info();h=Math.max(h,el.offsetHeight)});sel=keep;info();el.style.height=Math.min(h,innerHeight*.45)+'px'}
+addEventListener('resize',sizeInfo);
 function show(){const g=mode==='g';$('mg').className=g?'on':'';$('ms').className=g?'':'on';$('nav').hidden=$('info').hidden=!g;if(g)info();const k=D?mode+file+pair(D.cab[sel]):'';if(k!==shown)moved=false;shown=k;draw()}
 const go=i=>{sel=(i+N)%N;save();show()};
 const finish=()=>{$('end').hidden=done.size<N};
 function reset(){done.clear();sel=0;mode='g';save();$('end').hidden=true;drawer(false);show()}
-function drawer(open){$('drawer').hidden=$('veil').hidden=!open;armed=false;$('reset').textContent='Azzera la guida';if(!open)return;
-$('projects').hidden=true;$('head').textContent=`Passi dello schema: ${done.size} di ${N} fatti`;
+function drawer(open){$('drawer').hidden=$('veil').hidden=!open;armed=false;$('reset').textContent='Azzera la guida';if(!open)$('steps').hidden=true;else $('projects').hidden=true}
+function steps(){$('steps').hidden=$('veil').hidden=false;$('head').textContent=`Passi dello schema: ${done.size} di ${N} fatti`;
 const G=[...new Set(D.cab.map(c=>c.g))];
 $('list').innerHTML=G.map(g=>{const l=D.cab.map((c,i)=>[c,i]).filter(q=>q[0].g===g);return`<details ${g===D.cab[sel].g?'open':''}><summary>${esc(g)} (${l.filter(q=>done.has(q[0].id)).length}/${l.length})</summary>`+l.map(([c,i])=>`<button data-i="${i}" class="${i===sel?'on':''}" style="border-left-color:${COL[c.c]}">${done.has(c.id)?'✓ ':''}${i+1}. ${c.txt?esc(c.txt):esc(c.f+': '+nm(c.a)+' a '+nm(c.b))}</button>`).join('')+'</details>'}).join('')}
-$('menu').onclick=$('open').onclick=()=>drawer(true);
+$('menu').onclick=()=>drawer(true);$('open').onclick=steps;$('close2').onclick=()=>drawer(false);
 $('mini').onclick=()=>{moved=!moved;if(moved)box(all(),30);draw()};
 $('swap').onclick=()=>{$('projects').hidden=!$('projects').hidden;$('projects').innerHTML=LIST.map(p=>`<button data-f="${esc(p.file)}" class="${p.file===file?'on':''}">${esc(p.nome)}</button>`).join('')};
 $('projects').onclick=e=>{const b=e.target.closest('button');if(b){drawer(false);load(b.dataset.f).catch(()=>alert('Schema non disponibile offline: riapri l’app con la connessione.'))}};$('close').onclick=$('veil').onclick=()=>drawer(false);
@@ -97,7 +101,7 @@ $('s').onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87,e.clientX,e.clien
 new ResizeObserver(()=>draw()).observe($('s'));
 async function load(f){const d=window.EMBED||await(await fetch(f)).json();D=d;file=f;N=D.cab.length;done=new Set();sel=0;
 try{const t=JSON.parse(get('stato:'+f)||(f==='quadro-ac-backup.json'&&get('stato')));done=new Set(t.done);sel=Math.min(t.sel,N-1)||0}catch(e){}
-put('quadro',f);mode='g';$('end').hidden=true;show();finish()}
+put('quadro',f);mode='g';$('end').hidden=true;show();sizeInfo();finish()}
 (async()=>{try{LIST=window.EMBED?[{file:'quadro-ac-backup.json',nome:'Quadro AC trifase con backup'}]:await(await fetch('progetti.json')).json();
 const f=get('quadro');await load(LIST.some(p=>p.file===f)?f:LIST[0].file);if(!window.EMBED)LIST.forEach(p=>fetch(p.file).catch(()=>{}))}catch(e){$('txt').textContent='Non riesco a caricare lo schema. Controlla la connessione e riapri l’app.'}})();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
