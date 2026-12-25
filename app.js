@@ -19,6 +19,11 @@ const ICON = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M8 9v6M13 9v6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+  restart: '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5"/>',
+  flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>',
+  check: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
   book: '<path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
@@ -43,17 +48,24 @@ function nav(s, extra) {
 const openPanel = ov => apply(Object.assign({}, route, {ov, d: route.d + 1}), true);
 function back() { if (route.d > 0) history.back(); else apply({s:'home', d:0}) }
 function goHome() { if (route.d > 0) history.go(-route.d); else apply({s:'home', d:0}) }
+let after = null;                            // da fare appena si è tornati alla schermata principale
 addEventListener('popstate', e => {
   const old = route.d;
   route = e.state || {s:'home', d:0};
+  if (after) { const f = after; after = null; return f() }
   render(route.d < old);
 });
+// all'elenco dei quadri, e da lì "indietro" porta alla schermata principale
+function toList() {
+  const open = () => { route = {s:'quadri', d:1}; try { history.pushState(route, '') } catch (e) {} render(true) };
+  if (route.d > 0) { after = open; history.go(-route.d) } else open();
+}
 
 function render(rev) {
-  const key = route.s + (route.f || '') + (route.id || '');
+  const key = [route.s, route.f, route.id, route.page, route.q].join('|');
   for (const [id, p] of [['drawer','menu'], ['steps','steps']]) $(id).classList.toggle('open', route.ov === p);
   $('veil').classList.toggle('open', !!route.ov);
-  resetArmed = false; $('reset').textContent = 'Azzera la guida';
+  $('ask').classList.toggle('open', route.ov === 'ask');
   if (key === screen) return;
   screen = key;
   document.querySelectorAll('.screen').forEach(el => {
@@ -65,23 +77,32 @@ function render(rev) {
   if (route.s === 'guida') enterGuide(route.f);
   if (route.s === 'manuali') renderManuals();
   if (route.s === 'pdf') openPdf(route.id); else closePdf();
+  if (route.s === 'elenco') renderElenco();
+  if (route.s === 'cerca') enterSearch();
+  if (route.s === 'calcoli') enterCalc();
   wake();
 }
 
 /* ---------- 3. Home e elenco quadri ---------- */
 const progress = (n, tot) => `<div class="bar"><i style="width:${tot ? 100 * n / tot : 0}%"></i></div>`;
 
+// le sezioni della schermata principale: per aggiungerne una basta una riga
+const SECTIONS = [
+  ['quadri', 'panel', 'Schemi dei quadri', 'Cablaggio passo per passo'],
+  ['elenco', 'check', 'Collegamenti da spuntare', 'Elenco per quadro'],
+  ['manuali', 'book', 'Manuali', 'PDF degli apparati'],
+  ['calcoli', 'calc', 'Calcolatori', 'Cavi, protezioni, stringhe']
+];
 function renderHome() {
   const f = get('quadro'), p = LIST.find(q => q.file === f), s = p && state(f);
-  const go = s && s.n && s.done.length < s.n && (s.done.length || s.sel);
-  $('resume').hidden = !go;
-  if (go) {
-    $('resume').innerHTML = `<b>Riprendi il cablaggio</b>${esc(p.nome)}${progress(s.done.length, s.n)}Passo ${s.sel + 1} di ${s.n}`;
-    $('resume').onclick = () => nav('guida', {f});
-  }
-  $('sections').innerHTML =
-    `<button class="tile" data-go="quadri">${icon('panel')}<span><b>Schemi dei quadri</b><small>Cablaggio guidato passo per passo</small></span></button>` +
-    `<button class="tile" data-go="manuali">${icon('book')}<span><b>Manuali degli apparati</b><small>PDF da consultare in cantiere</small></span></button>`;
+  const open = s && s.n && s.done.length < s.n && (s.done.length || s.sel);
+  // il "riprendi" sta nell'angolo libero del riquadro degli schemi
+  const resume = open ? `<button id="resume" class="resume" aria-label="Riprendi il cablaggio di ${esc(p.nome)}, passo ${s.sel + 1} di ${s.n}">` +
+    `<b>Riprendi ›</b><span>Passo ${s.sel + 1}/${s.n}</span>${progress(s.done.length, s.n)}</button>` : '';
+  $('sections').innerHTML = SECTIONS.map(([id, ic, name, sub]) => {
+    const tile = `<button class="tile" data-go="${id}">${icon(ic)}<b>${name}</b><small>${sub}</small></button>`;
+    return id === 'quadri' ? `<div class="tilewrap">${tile}${resume}</div>` : tile;
+  }).join('');
   netStatus();
 }
 function netStatus() {
@@ -92,6 +113,18 @@ function netStatus() {
 addEventListener('online', netStatus);
 addEventListener('offline', netStatus);
 
+// gli elenchi dei collegamenti sono PDF come i manuali, ma hanno una sezione propria
+const elencoDoc = p => ({id: 'elenco:' + p.file, nome: 'Elenco collegamenti, ' + p.nome, tipo: 'Da spuntare su carta', file: p.elenco, v: p.v || 1});
+const docById = id => MAN.find(m => m.id === id) || LIST.filter(p => p.elenco).map(elencoDoc).find(m => m.id === id);
+
+async function renderElenco() {
+  const list = LIST.filter(p => p.elenco);
+  const tot = await Promise.all(list.map(p => project(p.file).then(d => d.cab.length).catch(() => 0)));
+  $('elist').innerHTML = list.map((p, i) =>
+    `<div class="sheetcard"><b>${esc(p.nome)}</b><small>${tot[i] ? tot[i] + ' collegamenti da spuntare' : 'Collegamenti da spuntare'}</small>` +
+    `<button data-open="${esc(p.file)}">Apri</button></div>`
+  ).join('') || '<p>Nessun elenco disponibile.</p>';
+}
 async function renderList() {
   const cards = await Promise.all(LIST.map(async p => {
     let d; try { d = await project(p.file) } catch (e) {}
@@ -103,7 +136,7 @@ async function renderList() {
 }
 
 /* ---------- 4. Guida al cablaggio ---------- */
-let D = null, N = 0, file = '', sel = 0, done = new Set(), mode = 'g', filter = '', resetArmed = false, shownPair = '', shownStep = '';
+let D = null, N = 0, file = '', sel = 0, done = new Set(), mode = 'g', filter = '', shownPair = '', shownStep = '';
 
 const save = () => { put('stato:' + file, JSON.stringify({done:[...done], sel, n:N})); put('quadro', file) };
 const lbl = k => k.replace(/ (alto|basso)$/, '').replace(/\.\d$/, '');   // nasconde le note interne dei morsetti
@@ -130,6 +163,11 @@ async function enterGuide(f) {
       : `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="#eee" stroke="#333"/>`).join('');
   }
   mode = 'g'; shownPair = shownStep = ''; moved = false; v = null; hideToast();
+  if (route.step !== undefined) {           // si arriva dalla ricerca: apre quel passo, una volta sola
+    sel = Math.max(0, Math.min(N - 1, route.step));
+    delete route.step;
+    try { history.replaceState(route, '') } catch (e) {}
+  }
   save();
   show();
   sizeInfo();
@@ -147,29 +185,34 @@ function rail() {
   });
 }
 
-function info() {
+function info(measure) {
   const c = D.cab[sel];
   $('count').textContent = `Passo ${sel + 1} di ${N}`;
-  let h = `<div class="cond"><i style="background:${c.txt ? 'linear-gradient(90deg,#754719 25%,#111 25% 50%,#8a8a8a 50% 75%,#1b0fe8 75%)' : COL[c.c]}"></i>${esc(c.f)}${done.has(c.id) ? '<em>Fatto</em>' : ''}</div>`;
-  if (c.txt) h += `<div>${esc(c.txt)}</div>`;
+  const color = c.txt ? 'linear-gradient(90deg,#754719 25%,#111 25% 50%,#8a8a8a 50% 75%,#1b0fe8 75%)' : COL[c.c];
+  $('cond').innerHTML = `<i style="background:${color}"></i><span>${esc(c.txt ? 'L1, L2, L3, N' : c.f)}</span>` +
+    (measure || done.has(c.id) ? '<em aria-label="fatto">✓</em>' : '');
+  let h = '';
+  if (c.txt) h = `<div>${esc(c.txt)}</div>`;
   else {
     const end = e => `<div><span>${esc(C(e[0]).name)}</span><kbd>${esc(lbl(e[1]))}</kbd></div>`;
-    h += `<div class="wire" style="--w:${COL[c.c]}">${end(c.a)}${end(c.b)}</div>`;
-    [c.a, c.b].forEach(e => {
+    h = `<div class="wire" style="--w:${COL[c.c]}">${end(c.a)}${end(c.b)}</div>`;
+    // morsetti con più di un cavo: un solo riquadro, una riga per morsetto
+    const warn = [c.a, c.b].map(e => {
       const l = others(c, e);
-      if (l.length) h += `<div class="warn"><b>${l.length + 1} conduttori in ${esc(nm(e))}</b>. Inserisci anche: ${l.map(d => esc(d.f) + ' verso ' + esc(nm(d.a + '' === e + '' ? d.b : d.a))).join(', ')}.</div>`;
-    });
+      return l.length ? `<div><b>${l.length + 1} cavi in ${esc(nm(e))}</b>: inserisci anche ${l.map(d => (d.f === c.f ? '' : esc(d.f) + ' ') + 'quello per ' + esc(nm(d.a + '' === e + '' ? d.b : d.a))).join(' e ')}</div>` : '';
+    }).join('');
+    if (warn) h += `<div class="warn">${warn}</div>`;
   }
   $('txt').innerHTML = h;
 }
 
-// il riquadro è alto quanto il testo più lungo dello schema caricato
+// il riquadro è alto quanto il testo più lungo dello schema caricato, così il disegno non salta
 function sizeInfo() {
   const el = $('info');
   if (!D || mode !== 'g' || route.s !== 'guida') return;
-  const keep = sel; let h = 0; el.style.height = 'auto';
-  D.cab.forEach((c, i) => { sel = i; info(); h = Math.max(h, el.offsetHeight) });
-  sel = keep; info(); el.style.height = Math.min(h, innerHeight * .42) + 'px';
+  const keep = sel; let h = 0; el.style.minHeight = '0';
+  D.cab.forEach((c, i) => { sel = i; info(true); h = Math.max(h, el.offsetHeight) });
+  sel = keep; info(); el.style.minHeight = Math.min(h, innerHeight * .55) + 'px';
 }
 
 function show(dir) {
@@ -219,13 +262,43 @@ function hideToast() { $('toast').hidden = true }
 function finish() {
   const all = D && done.size >= N;
   $('end').hidden = !all;
-  if (!all) return;
-  hideToast(); buzz([60, 60, 60, 60, 120]);
-  $('confetti').innerHTML = reduced ? '' : Array.from({length:44}, (_, i) =>
+  if (all) showEnd('Cablaggio completato', 'Prima di dare tensione ricontrolla colori e serraggi.', true);
+}
+function showEnd(title, html, party) {
+  hideToast(); if (party) buzz([60, 60, 60, 60, 120]);
+  $('end-title').textContent = title;
+  $('end-text').innerHTML = html;
+  $('end').hidden = false;
+  $('confetti').innerHTML = !party || reduced ? '' : Array.from({length:44}, (_, i) =>
     `<i style="left:${Math.random() * 100}%;background:${['#a5692f','#fff','#8a8a8a','#3b6cff','#3a9d23','#ffc61a'][i % 6]};animation-duration:${1.8 + Math.random() * 1.8}s;animation-delay:${Math.random() * .7}s"></i>`).join('');
 }
 
 function resetGuide() { done.clear(); sel = 0; mode = 'g'; $('end').hidden = true; save(); shownPair = ''; show() }
+
+// domanda di conferma; il tasto indietro del telefono la chiude
+let yes = null;
+function ask(title, text, label, fn) {
+  $('ask-title').textContent = title; $('ask-text').textContent = text; $('ask-yes').textContent = label;
+  yes = fn; openPanel('ask');
+}
+function askReset() {
+  if (!D) return;
+  ask('Azzerare la guida?', done.size > 1 ? `Si cancellano i ${done.size} passi fatti e si riparte dal passo 1.` :
+    done.size ? 'Si cancella il passo fatto e si riparte dal passo 1.' : 'Si riparte dal passo 1.', 'Azzera', resetGuide);
+}
+// numeri dei passi raggruppati: 3, 7, 28–47
+const ranges = list => list.reduce((out, x) => { const last = out[out.length - 1]; if (last && x === last[1] + 1) last[1] = x; else out.push([x, x]); return out }, [])
+  .map(([a, b]) => a === b ? a : b === a + 1 ? `${a}, ${b}` : `${a}–${b}`).join(', ');
+function askStop() {
+  if (!D) return;
+  const miss = D.cab.map((c, i) => done.has(c.id) ? 0 : i + 1).filter(Boolean);
+  ask('Terminare la guida?', (miss.length ? `Hai fatto ${N - miss.length} passi su ${N}. ` : `Hai fatto tutti i ${N} passi. `) +
+    'La guida si chiude e la prossima volta riparte da zero.', 'Termina', () => {
+    resetGuide();
+    showEnd('Guida terminata', (miss.length ? `<b>${miss.length === 1 ? 'Manca il passo' : `Mancano ${miss.length} passi:`}</b> ${ranges(miss)}.<br>` : '') +
+      'Prima di dare tensione ricontrolla collegamenti, colori e serraggi.');
+  });
+}
 
 function stepsList() {
   $('head').textContent = `Passi dello schema: ${done.size} di ${N} fatti`;
@@ -423,10 +496,10 @@ addEventListener('resize', sizeInfo);
 /* schermo sempre acceso mentre si usa la guida */
 let lock = null, keepOn = get('schermo') !== 'no';
 async function wake() {
-  $('wake').textContent = 'Schermo sempre acceso: ' + (keepOn ? 'sì' : 'no');
+  $('wake').firstElementChild.textContent = 'Schermo sempre acceso: ' + (keepOn ? 'sì' : 'no');
   $('wake').setAttribute('aria-checked', keepOn);
   try {
-    const want = keepOn && (route.s === 'guida' || route.s === 'pdf') && document.visibilityState === 'visible';
+    const want = keepOn && ['guida', 'pdf'].includes(route.s) && document.visibilityState === 'visible';
     if (lock) { const l = lock; lock = null; await l.release() }
     if (want && navigator.wakeLock) lock = await navigator.wakeLock.request('screen');
   } catch (e) {}
@@ -494,6 +567,11 @@ $('all').onclick = async () => {
 };
 
 let doc = null, watcher = null, K = 1, pdfRun = 0;
+async function pdfLib() {
+  const lib = await import(new URL('pdfjs.js', location.href).href);
+  lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-worker.js', location.href).href;
+  return lib;
+}
 function closePdf() {
   pdfRun++;
   if (watcher) watcher.disconnect();
@@ -502,15 +580,14 @@ function closePdf() {
 }
 async function openPdf(id) {
   closePdf();
-  const run = pdfRun, m = MAN.find(x => x.id === id), msg = t => { $('pmsg').textContent = t; $('pmsg').hidden = !t };
+  const run = pdfRun, m = docById(id), msg = t => { $('pmsg').textContent = t; $('pmsg').hidden = !t };
   $('ptitle').textContent = m ? m.nome : 'Manuale';
   K = 1; $('pages').style.width = '100%';
   if (!m || !m.file) return msg('Questo manuale non è ancora stato caricato.');
   msg('Apro il manuale…');
   try {
     const data = await fetchPdf(m);
-    const lib = await import(new URL('pdfjs.js', location.href).href);
-    lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-worker.js', location.href).href;
+    const lib = await pdfLib();
     const d = await lib.getDocument({data, wasmUrl: new URL('./', location.href).href}).promise;
     if (run !== pdfRun) return d.loadingTask.destroy();
     doc = d;
@@ -518,6 +595,10 @@ async function openPdf(id) {
     $('pages').innerHTML = Array.from({length: d.numPages}, (_, i) => `<div class="sheet" data-n="${i + 1}" style="aspect-ratio:${first.width}/${first.height}"></div>`).join('');
     $('scroller').scrollTop = 0; $('pnum').textContent = `1 di ${d.numPages}`;
     msg('');
+    if (route.page) {                       // si arriva dalla ricerca
+      const el = $('pages').children[route.page - 1];
+      if (el) $('scroller').scrollTop = el.getBoundingClientRect().top - $('scroller').getBoundingClientRect().top;
+    }
     watchPages();
   } catch (e) {
     if (run === pdfRun) msg(e.message === 'missing' ? 'Questo manuale non è ancora stato caricato.' : 'Non riesco ad aprire il manuale. La prima volta serve la rete.');
@@ -543,6 +624,7 @@ async function renderPage(el) {
     const vp = page.getViewport({scale}), c = document.createElement('canvas');
     c.width = vp.width; c.height = vp.height;
     await page.render({canvas: c, canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    if (route.q) await highlight(page, vp, c.getContext('2d'), route.q);
     if (run === pdfRun && el.dataset.k === key) { el.style.aspectRatio = `${one.width}/${one.height}`; el.replaceChildren(c) }
   } catch (e) { el.dataset.k = '' }
 }
@@ -583,18 +665,26 @@ $('veil').onclick = back;
 $('menu').innerHTML = icon('menu');
 $('menu').onclick = () => openPanel('menu');
 $('open').onclick = $('rail').onclick = openSteps;
-$('sections').onclick = e => { const b = e.target.closest('[data-go]'); if (b) nav(b.dataset.go) };
+$('sections').onclick = e => {
+  if (e.target.closest('#resume')) return nav('guida', {f: get('quadro')});
+  const b = e.target.closest('[data-go]'); if (b) nav(b.dataset.go);
+};
 $('qlist').onclick = e => { const b = e.target.closest('[data-f]'); if (b) nav('guida', {f: b.dataset.f}) };
 $('mlist').onclick = e => { const b = e.target.closest('[data-m]'); if (b) nav('pdf', {id: b.dataset.m}) };
 $('gohome').onclick = goHome;
 $('tohome').onclick = goHome;
-$('swap').onclick = () => nav('quadri');
-$('goman').onclick = () => nav('manuali');
-$('wake').onclick = () => { keepOn = !keepOn; put('schermo', keepOn ? 'si' : 'no'); wake() };
-$('reset').onclick = () => {
-  if (!resetArmed) { resetArmed = true; $('reset').textContent = 'Tocca ancora per confermare l’azzeramento'; return }
-  resetGuide(); back();
+$('swap').onclick = toList;
+$('elist').onclick = e => {
+  const b = e.target.closest('[data-open]'), p = b && LIST.find(q => q.file === b.dataset.open);
+  if (p) nav('pdf', {id: elencoDoc(p).id});
 };
+$('wake').onclick = () => { keepOn = !keepOn; put('schermo', keepOn ? 'si' : 'no'); wake() };
+$('azzera').innerHTML = icon('restart') + '<span>Azzera</span>';
+$('termina').innerHTML = icon('flag') + '<span>Termina</span>';
+$('azzera').onclick = askReset;
+$('termina').onclick = askStop;
+$('ask-no').onclick = back;
+$('ask-yes').onclick = () => { const fn = yes; yes = null; if (fn) { back(); fn() } };
 $('list').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
   const i = +b.dataset.i; mode = 'g'; $('end').hidden = true; go(i, i < sel ? -1 : 1); back();
@@ -618,7 +708,7 @@ $('done').onclick = markDone;
   render();
   // tiene sul telefono gli schemi e i documenti segnati "auto"
   LIST.forEach(p => project(p.file).catch(() => {}));
-  MAN.filter(m => m.auto && m.file).forEach(m => fetchPdf(m).catch(() => {}));
+  LIST.filter(p => p.elenco).forEach(p => fetchPdf(elencoDoc(p)).catch(() => {}));
 })();
 
 if ('serviceWorker' in navigator) {

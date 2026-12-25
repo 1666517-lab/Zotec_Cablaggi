@@ -1,17 +1,23 @@
 {
  "manuali": [
   {
-   "id": "elenco-quadro-ac",
-   "nome": "Collegamenti - AC trifase interfaccia backup",
-   "tipo": "47 passi da spuntare su carta",
-   "file": "manuale-elenco-quadro-ac.pdf",
-   "v": 1,
-   "auto": true
+   "id": "inverter-monofase",
+   "nome": "Inverter monofase",
+   "tipo": "Codici errore e impostazioni",
+   "file": "manuale-inverter-monofase.pdf",
+   "v": 1
+  },
+  {
+   "id": "inverter-trifase",
+   "nome": "Inverter trifase",
+   "tipo": "Codici errore e impostazioni",
+   "file": "manuale-inverter-trifase.pdf",
+   "v": 1
   },
   {
    "id": "cm-ufd",
    "nome": "ABB CM-UFD",
-   "tipo": "Protezione di interfaccia",
+   "tipo": "Soglie di intervento e segnalazioni",
    "file": "manuale-cm-ufd.pdf",
    "v": 1,
    "comp": [
@@ -21,7 +27,7 @@
   {
    "id": "schalt-pvps250",
    "nome": "Schalt PVPS 250",
-   "tipo": "Gruppo di continuità",
+   "tipo": "Spie di stato e collegamenti",
    "file": "manuale-schalt-pvps250.pdf",
    "v": 1,
    "comp": [
@@ -31,63 +37,11 @@
   {
    "id": "geya",
    "nome": "Commutatore GEYA",
-   "tipo": "Commutatore di rete",
+   "tipo": "Modi di funzionamento e collegamenti",
    "file": "manuale-geya.pdf",
    "v": 1,
    "comp": [
     "COM"
-   ]
-  },
-  {
-   "id": "contattore-cn63",
-   "nome": "Lovato CN63",
-   "tipo": "Contattore",
-   "file": "manuale-contattore-cn63.pdf",
-   "v": 1,
-   "comp": [
-    "KM"
-   ]
-  },
-  {
-   "id": "scaricatore-sg2",
-   "nome": "Lovato SG2",
-   "tipo": "Scaricatore di sovratensioni",
-   "file": "manuale-scaricatore-sg2.pdf",
-   "v": 1,
-   "comp": [
-    "SPD"
-   ]
-  },
-  {
-   "id": "portafusibili-sti",
-   "nome": "Schneider STI",
-   "tipo": "Portafusibili",
-   "file": "manuale-portafusibili-sti.pdf",
-   "v": 1,
-   "comp": [
-    "FU"
-   ]
-  },
-  {
-   "id": "c10",
-   "nome": "BTicino FC881C10",
-   "tipo": "Magnetotermico C10",
-   "file": "manuale-c10.pdf",
-   "v": 1,
-   "comp": [
-    "C10"
-   ]
-  },
-  {
-   "id": "interruttori",
-   "nome": "Interruttori Siemens",
-   "tipo": "Rete, normale e backup inverter",
-   "file": "manuale-interruttori.pdf",
-   "v": 1,
-   "comp": [
-    "D1",
-    "D2",
-    "D3"
    ]
   }
  ]

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cantiere FV</title>
-<meta name="claude:search" content="App da cantiere per installatori di impianti fotovoltaici. Si sceglie tra la guida al cablaggio dei quadri passo per passo, con cavi animati, e i manuali PDF degli apparati, consultabili anche senza rete.">
+<meta name="claude:search" content="App da cantiere per installatori di impianti fotovoltaici. Ci sono la guida al cablaggio dei quadri passo per passo, gli elenchi dei collegamenti da spuntare, i manuali PDF, una ricerca in tutta l’app e i calcolatori di cavi, protezioni e stringhe, anche senza rete.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14232d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
   </header>
   <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <main class="page">
-    <button id="resume" class="resume" hidden></button>
+    <form id="hform" class="find" role="search"><input id="hq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cerca in tutta l’app" aria-label="Cerca in tutta l’app"><button>Cerca</button></form>
     <div id="sections"></div>
     <p id="net" class="net"></p>
   </main>
@@ -50,15 +50,15 @@
   </div>
   <div id="filters" hidden></div>
   <div id="info" aria-live="polite">
-    <div class="inforow"><b id="count"></b><button id="open">Tutti i passi</button></div>
+    <div class="inforow"><b id="count"></b><div id="cond"></div><button id="open">Tutti i passi</button></div>
     <div id="txt"></div>
   </div>
-  <nav id="nav"><button id="prev">Indietro</button><button id="done">Fatto, avanti</button><button id="next">Salta</button></nav>
+  <nav id="nav"><button id="azzera" class="small" aria-label="Azzera la guida"></button><button id="prev">Indietro</button><button id="done">Fatto, avanti</button><button id="next">Salta</button><button id="termina" class="small" aria-label="Termina la guida"></button></nav>
   <div id="end" hidden>
     <div id="confetti" aria-hidden="true"></div>
     <div class="box">
-      <h3>Cablaggio completato</h3>
-      <p>Prima di dare tensione ricontrolla colori e serraggi.</p>
+      <h3 id="end-title"></h3>
+      <p id="end-text"></p>
       <button id="see" class="primary">Rivedi lo schema completo</button>
       <button id="again">Ricomincia da capo</button>
       <button id="tohome">Torna alla schermata principale</button>
@@ -82,16 +82,78 @@
   <div id="pmsg" hidden></div>
 </section>
 
+<!-- ===== Collegamenti da spuntare ===== -->
+<section class="screen" id="elenco">
+  <header class="top"><button class="icon back" aria-label="Indietro"></button><h2>Collegamenti da spuntare</h2></header>
+  <main class="page" id="elist"></main>
+</section>
+
+<!-- ===== Cerca ===== -->
+<section class="screen" id="cerca">
+  <header class="top"><button class="icon back" aria-label="Indietro"></button><h2>Cerca</h2></header>
+  <main class="page">
+    <form id="sform" class="find" role="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Per esempio trifase o F13" aria-label="Cosa cerchi"><button>Cerca</button></form>
+    <div id="quick"><button>trifase</button><button>neutro</button><button>errore</button><button>coppia di serraggio</button></div>
+    <p id="sstatus" class="source" role="status"></p>
+    <div id="results"></div>
+  </main>
+</section>
+
+<!-- ===== Calcolatori ===== -->
+<section class="screen" id="calcoli">
+  <header class="top"><button class="icon back" aria-label="Indietro"></button><h2>Calcolatori</h2></header>
+  <main class="page">
+    <div class="tabs"><button data-calc="drop" class="on">Cavo e protezioni</button><button data-calc="str">Stringhe FV</button></div>
+    <form id="calc-drop" class="calc" onsubmit="return false">
+      <label><span>Linea</span><select id="c-sys"><option value="3">Trifase 400 V</option><option value="1">Monofase 230 V</option><option value="dc">Continua (stringa)</option></select></label>
+      <div data-ac>
+        <label><span>Conosco</span><select id="c-by"><option value="kw">la potenza</option><option value="a">la corrente</option></select></label>
+        <label><span id="c-load-label">Potenza (kW)</span><input id="c-load" inputmode="decimal" autocomplete="off" ></label>
+      </div>
+      <div data-dc hidden>
+        <label><span id="c-vdc-label">Tensione Vmp della stringa (V)</span><input id="c-vdc" inputmode="decimal" autocomplete="off" ></label><label><span id="c-imp-label">Imp (A)</span><input id="c-imp" inputmode="decimal" autocomplete="off" ></label><label><span id="c-isc-label">Isc (A)</span><input id="c-isc" inputmode="decimal" autocomplete="off" ></label>
+      </div>
+      <label><span id="c-len-label">Lunghezza della linea (m)</span><input id="c-len" inputmode="decimal" autocomplete="off" ></label>
+      <div data-ac>
+        <label><span>Cavo</span><select id="c-ins"><option value="epr">EPR (FG16, FG17)</option><option value="pvc">PVC (FS17)</option></select></label>
+        <label><span>Posa</span><select id="c-met"><option value="B1">Fili in tubo o canalina</option><option value="B2">Cavo in tubo o canalina</option><option value="C">Cavo fissato a parete</option><option value="D1">Tubo interrato</option><option value="A2">Tubo in parete isolata</option></select></label>
+      </div>
+      <label><span>Sezione (mm²)</span><select id="c-sec"></select></label>
+      <details>
+        <summary>Altre condizioni</summary>
+        <label><span id="c-temp-label">Temperatura ambiente (°C)</span><input id="c-temp" inputmode="decimal" autocomplete="off" ></label><label><span id="c-grp-label">Circuiti raggruppati</span><input id="c-grp" inputmode="numeric" autocomplete="off" placeholder="1"></label><label><span id="c-lim-label">Limite di caduta (%)</span><input id="c-lim" inputmode="decimal" autocomplete="off" ></label>
+        <div data-ac>
+          <label><span id="c-cos-label">Fattore di potenza</span><input id="c-cos" inputmode="decimal" autocomplete="off" placeholder="1"></label>
+          <label><span>Fornitura oltre 33 kW</span><input id="c-33" type="checkbox"></label>
+        </div>
+      </details>
+      <div id="c-out" class="out" aria-live="polite"></div>
+    </form>
+    <form id="calc-str" class="calc" onsubmit="return false" hidden>
+      <h3>Modulo</h3>
+      <label><span id="s-voc-label">Voc a STC (V)</span><input id="s-voc" inputmode="decimal" autocomplete="off" ></label><label><span id="s-vmp-label">Vmp a STC (V)</span><input id="s-vmp" inputmode="decimal" autocomplete="off" ></label><label><span id="s-isc-label">Isc (A)</span><input id="s-isc" inputmode="decimal" autocomplete="off" ></label><label><span id="s-fmax-label">Fusibile massimo del modulo (A)</span><input id="s-fmax" inputmode="decimal" autocomplete="off" ></label><label><span id="s-beta-label">Coefficiente di Voc (%/°C)</span><input id="s-beta" inputmode="text" autocomplete="off" placeholder="0,25"></label><label><span id="s-gamma-label">Coefficiente di Pmax (%/°C)</span><input id="s-gamma" inputmode="text" autocomplete="off" placeholder="0,30"></label>
+      <h3>Stringa</h3>
+      <label><span id="s-n-label">Moduli in serie</span><input id="s-n" inputmode="numeric" autocomplete="off" ></label><label><span id="s-par-label">Stringhe in parallelo</span><input id="s-par" inputmode="numeric" autocomplete="off" value="1"></label><label><span id="s-tmin-label">Temperatura minima (°C)</span><input id="s-tmin" inputmode="text" autocomplete="off" value="-10"></label><label><span id="s-tmax-label">Temperatura massima cella (°C)</span><input id="s-tmax" inputmode="decimal" autocomplete="off" value="70"></label>
+      <h3>Inverter</h3>
+      <label><span id="s-vmax-label">Tensione massima in ingresso (V)</span><input id="s-vmax" inputmode="decimal" autocomplete="off" ></label><label><span id="s-mppt-label">Tensione minima MPPT (V)</span><input id="s-mppt" inputmode="decimal" autocomplete="off" ></label><label><span id="s-imax-label">Isc massima per MPPT (A)</span><input id="s-imax" inputmode="decimal" autocomplete="off" ></label>
+      <div id="s-out" class="out" aria-live="polite"></div>
+    </form>
+  </main>
+</section>
+
 <!-- ===== Pannelli laterali ===== -->
 <div id="veil"></div>
 <aside id="drawer" aria-label="Menu">
   <button data-close>✕ Chiudi</button>
   <button id="gohome">Schermata principale</button>
   <button id="swap">Cambia quadro</button>
-  <button id="goman">Manuali degli apparati</button>
-  <button id="wake" role="switch"></button>
-  <button id="reset" class="danger">Azzera la guida</button>
+  <button id="wake" role="switch"><span></span><small>Il telefono non si spegne mentre usi la guida o leggi un manuale</small></button>
 </aside>
+<div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text">
+  <h3 id="ask-title"></h3>
+  <p id="ask-text"></p>
+  <div><button id="ask-no">Annulla</button><button id="ask-yes"></button></div>
+</div>
 <aside id="steps" aria-label="Passi dello schema">
   <button data-close>✕ Chiudi</button>
   <h3 id="head"></h3>
@@ -100,5 +162,6 @@
 
 <div id="update" hidden><span>App aggiornata</span><button>Ricarica</button></div>
 <script src="app.js"></script>
+<script src="strumenti.js"></script>
 </body>
 </html>

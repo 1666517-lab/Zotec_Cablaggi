@@ -1,6 +1,8 @@
 [
  {
   "file": "quadro-ac-backup.json",
-  "nome": "Quadro AC trifase con backup"
+  "nome": "Quadro AC trifase con backup",
+  "elenco": "manuale-elenco-quadro-ac.pdf",
+  "v": 1
  }
 ]
