@@ -1,6 +1,6 @@
 'use strict';
 /* =====================================================================
-   Cantiere FV
+   Zotec - Cablaggi
    1. Utilità   2. Navigazione   3. Home e quadri   4. Guida
    5. Disegno   6. Gesti         7. Manuali e PDF   8. Avvio
    ===================================================================== */
@@ -66,6 +66,7 @@ function render(rev) {
   for (const [id, p] of [['drawer','menu'], ['steps','steps']]) $(id).classList.toggle('open', route.ov === p);
   $('veil').classList.toggle('open', !!route.ov);
   $('ask').classList.toggle('open', route.ov === 'ask');
+  $('egg').hidden = route.ov !== 'egg';
   if (key === screen) return;
   screen = key;
   document.querySelectorAll('.screen').forEach(el => {
@@ -84,6 +85,18 @@ function render(rev) {
 }
 
 /* ---------- 3. Home e elenco quadri ---------- */
+// sorpresa: sette tocchi di fila sul titolo
+let titleTaps = 0, titleTapAt = 0;
+document.querySelector('#home h1').onclick = e => {
+  titleTaps = e.timeStamp - titleTapAt < 1500 ? titleTaps + 1 : 1;   // dopo una pausa si riparte da uno
+  titleTapAt = e.timeStamp;
+  if (titleTaps < 7) return;
+  titleTaps = 0;
+  $('eggfetti').innerHTML = confetti();
+  buzz([60, 60, 60, 60, 120]);
+  openPanel('egg');
+};
+$('egg').querySelector('button').onclick = back;
 const progress = (n, tot) => `<div class="bar"><i style="width:${tot ? 100 * n / tot : 0}%"></i></div>`;
 
 // le sezioni della schermata principale: per aggiungerne una basta una riga
@@ -140,6 +153,7 @@ let D = null, N = 0, file = '', sel = 0, done = new Set(), mode = 'g', filter = 
 
 const save = () => { put('stato:' + file, JSON.stringify({done:[...done], sel, n:N})); put('quadro', file) };
 const lbl = k => k.replace(/ (alto|basso)$/, '').replace(/\.\d$/, '');   // nasconde le note interne dei morsetti
+const noSide = k => lbl(k).replace(/ (sopra|sotto)$/, '');
 const C = id => D.comps.find(c => c.id === id);
 const nm = e => C(e[0]).name + ' ' + lbl(e[1]);
 const pos = ([i, k]) => [C(i).x + C(i).t[k][0], C(i).y + C(i).t[k][1]];
@@ -155,7 +169,7 @@ async function enterGuide(f) {
     let d;
     try { d = await project(f) } catch (e) { $('txt').textContent = 'Non riesco a caricare lo schema: serve la rete per il primo download.'; return }
     if (route.f !== f) return;
-    D = d; file = f; N = D.cab.length;
+    D = d; file = f; N = D.cab.length; filter = ''; $('rail').innerHTML = '';
     const s = state(f) || {done:[], sel:0};
     done = new Set(s.done); sel = Math.min(s.sel, N - 1) || 0;
     $('base').innerHTML = D.comps.map(c => c.img
@@ -188,8 +202,9 @@ function rail() {
 function info(measure) {
   const c = D.cab[sel];
   $('count').textContent = `Passo ${sel + 1} di ${N}`;
-  const color = c.txt ? 'linear-gradient(90deg,#754719 25%,#111 25% 50%,#8a8a8a 50% 75%,#1b0fe8 75%)' : COL[c.c];
-  $('cond').innerHTML = `<i style="background:${color}"></i><span>${esc(c.txt ? 'L1, L2, L3, N' : c.f)}</span>` +
+  const wires = segs(c).map(s => COL[s.c]);
+  const color = wires.length > 1 ? `linear-gradient(90deg,${wires.map((w, i) => `${w} ${100 * i / wires.length}% ${100 * (i + 1) / wires.length}%`)})` : wires[0];
+  $('cond').innerHTML = `<i style="background:${color}"></i><span>${esc(c.txt ? c.tag || 'L1, L2, L3, N' : c.f)}</span>` +
     (measure || done.has(c.id) ? '<em aria-label="fatto">✓</em>' : '');
   let h = '';
   if (c.txt) h = `<div>${esc(c.txt)}</div>`;
@@ -264,13 +279,14 @@ function finish() {
   $('end').hidden = !all;
   if (all) showEnd('Cablaggio completato', 'Prima di dare tensione ricontrolla colori e serraggi.', true);
 }
+const confetti = () => reduced ? '' : Array.from({length:44}, (_, i) =>
+    `<i style="left:${Math.random() * 100}%;background:${['#a5692f','#fff','#8a8a8a','#3b6cff','#3a9d23','#ffc61a'][i % 6]};animation-duration:${1.8 + Math.random() * 1.8}s;animation-delay:${Math.random() * .7}s"></i>`).join('');
 function showEnd(title, html, party) {
   hideToast(); if (party) buzz([60, 60, 60, 60, 120]);
   $('end-title').textContent = title;
   $('end-text').innerHTML = html;
   $('end').hidden = false;
-  $('confetti').innerHTML = !party || reduced ? '' : Array.from({length:44}, (_, i) =>
-    `<i style="left:${Math.random() * 100}%;background:${['#a5692f','#fff','#8a8a8a','#3b6cff','#3a9d23','#ffc61a'][i % 6]};animation-duration:${1.8 + Math.random() * 1.8}s;animation-delay:${Math.random() * .7}s"></i>`).join('');
+  $('confetti').innerHTML = party ? confetti() : '';
 }
 
 function resetGuide() { done.clear(); sel = 0; mode = 'g'; $('end').hidden = true; save(); shownPair = ''; show() }
@@ -315,14 +331,15 @@ function openSteps() {
 }
 
 // filtri dello schema completo
-const KINDS = [['', 'Tutti'], ['L1', 'L1', 'M'], ['L2', 'L2', 'N'], ['L3', 'L3', 'G'], ['N', 'Neutro', 'B'], ['PE', 'Terra', 'T'], ['AUX', 'Ausiliari']];
+const KINDS = [['', 'Tutti'], ['F', 'Fase', 'M'], ['L1', 'L1', 'M'], ['L2', 'L2', 'N'], ['L3', 'L3', 'G'], ['N', 'Neutro', 'B'], ['PE', 'Terra', 'T'], ['AUX', 'Ausiliari']];
 function kind(c, seg) {
-  if (c.txt) return {M:'L1', N:'L2', G:'L3', B:'N'}[seg.c];
+  if (c.txt) return seg.c === 'M' && D.cab.some(d => d.f === 'Fase') ? 'F' : {M:'L1', N:'L2', G:'L3', B:'N', T:'PE'}[seg.c];
   const m = c.f.match(/^Fase (L\d)$/);
-  return m ? m[1] : c.f === 'Neutro' ? 'N' : c.f.startsWith('Terra') ? 'PE' : 'AUX';
+  return m ? m[1] : c.f === 'Fase' ? 'F' : c.f === 'Neutro' ? 'N' : c.f.startsWith('Terra') ? 'PE' : 'AUX';
 }
 function filters() {
-  $('filters').innerHTML = KINDS.map(([k, t, c]) => `<button data-k="${k}" class="${filter === k ? 'on' : ''}">${c ? `<i style="background:${COL[c]}"></i>` : ''}${t}</button>`).join('');
+  const has = k => D.cab.some(c => segs(c).some(s => kind(c, s) === k));
+  $('filters').innerHTML = KINDS.filter(([k]) => !k || has(k)).map(([k, t, c]) => `<button data-k="${k}" class="${filter === k ? 'on' : ''}">${c ? `<i style="background:${COL[c]}"></i>` : ''}${t}</button>`).join('');
 }
 
 /* ---------- 5. Disegno ---------- */
@@ -330,8 +347,13 @@ let v = null, moved = false, raf = 0;
 const size = () => ({w: $('s').clientWidth || 1, h: $('s').clientHeight || 1});
 const ratio = () => size().h / size().w;
 const unit = () => v.w / size().w;
-const corners = c => [[c.x, c.y - 16], [c.x + c.w, c.y + c.h]];
-const everything = () => D.comps.flatMap(corners).concat(D.cab.flatMap(pts));
+const corners = c => {                           // ingombro di un componente, nome compreso
+  const rows = c.lab || [c.name], half = 4.7 * Math.max(...rows.map(t => t.length));
+  const [x, y] = c.at || [c.x + c.w / 2, c.y - 4];
+  return [[c.x, c.y], [c.x + c.w, c.y + c.h], [x - half, y - 16 * rows.length], [x + half, y]];
+};
+const notes = () => (D.note || []).flatMap(n => [[n.x - 45, n.y - 14], [n.x + 45, n.y + 4]]);
+const everything = () => D.comps.flatMap(corners).concat(D.cab.flatMap(pts), notes());
 
 function box(p, pad, min = 0) {
   const x = p.map(q => q[0]), y = p.map(q => q[1]);
@@ -400,14 +422,20 @@ function draw(animate) {
 
 function paint() {
   const g = mode === 'g', cur = D.cab[sel], u = unit();
-  const names = D.comps.map(c => `<text x="${c.x + c.w / 2}" y="${c.y - 4}" font-size="${Math.max(10, Math.min(16, 12 * u))}" font-weight="600" text-anchor="middle" fill="#17232b" stroke="#fff" stroke-width="${3 * u}" paint-order="stroke">${esc(c.name)}</text>`).join('');
+  // nomi dei componenti (anche su due righe o di lato) e didascalie delle linee esterne
+  const fs = Math.max(10, Math.min(16, 12 * u));
+  const text = (x, y, t, color) => `<text x="${x}" y="${y}" font-size="${fs}" font-weight="600" text-anchor="middle" fill="${color}" stroke="#fff" stroke-width="${3 * u}" paint-order="stroke">${esc(t)}</text>`;
+  const names = D.comps.map(c => {
+    const rows = c.lab || [c.name], [x, y] = c.at || [c.x + c.w / 2, c.y - 4];
+    return rows.map((t, i) => text(x, y - (rows.length - 1 - i) * fs * 1.1, t, '#17232b')).join('');
+  }).join('') + (D.note || []).map(n => text(n.x, n.y, n.t, '#56666f')).join('');
   let h = '';
   if (!g) {
     D.cab.forEach(c => segs(c).forEach(s => {
       const on = !filter || kind(c, s) === filter;
       h += `<polyline points="${s.p.join(' ')}" fill="none" stroke="${COL[s.c]}" stroke-width="${Math.max(2.5, 1.5 * u) * (filter && on ? 1.8 : 1)}" opacity="${on ? 1 : .08}" stroke-linejoin="round"/>`;
     }));
-    if (u < 1) D.comps.forEach(c => { for (const k in c.t) { const [x, y] = pos([c.id, k]); h += `<text x="${x}" y="${y - 7}" font-size="7" text-anchor="middle" stroke="#fff" stroke-width="2" paint-order="stroke">${esc(lbl(k))}</text>` } });
+    if (u < 1) D.comps.forEach(c => { for (const k in c.t) { const [x, y] = pos([c.id, k]); h += `<text x="${x}" y="${y - 7}" font-size="7" text-anchor="middle" stroke="#fff" stroke-width="2" paint-order="stroke">${esc(noSide(k))}</text>` } });
     $('dyn').innerHTML = h + names; $('mini').style.display = 'none';
     return;
   }
@@ -420,7 +448,7 @@ function paint() {
     const [x, y] = pos(e), low = y < C(e[0]).y + C(e[0]).h / 2;
     h += `<circle class="pulse" cx="${x}" cy="${y}" r="${9 * u}" stroke="#14232d" stroke-width="${2 * u}"/>` +
       `<circle cx="${x}" cy="${y}" r="${9 * u}" fill="none" stroke="#14232d" stroke-width="${2.5 * u}"/>` +
-      `<text x="${x}" y="${low ? y + 24 * u : y - 14 * u}" font-size="${15 * u}" font-weight="800" text-anchor="middle" fill="#14232d" stroke="#fff" stroke-width="${5 * u}" paint-order="stroke">${esc(lbl(e[1]))}</text>`;
+      `<text x="${x}" y="${low ? y + 24 * u : y - 14 * u}" font-size="${15 * u}" font-weight="800" text-anchor="middle" fill="#14232d" stroke="#fff" stroke-width="${5 * u}" paint-order="stroke">${esc(noSide(e[1]))}</text>`;
   });
   $('dyn').innerHTML = h;
   mini();

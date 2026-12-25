@@ -1,5 +1,5 @@
 /* Funzionamento senza rete. Cambia il numero di versione quando pubblichi modifiche all'app. */
-const V = 'quadro-10';
+const V = 'quadro-12';
 const BASE = ['./', 'index.html', 'stile.css', 'app.js', 'strumenti.js', 'progetti.json', 'manuali.json'];
 const EXTRA = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'pdfjs.js', 'pdfjs-worker.js', 'openjpeg.wasm', 'jbig2.wasm'];
 

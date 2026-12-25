@@ -32,7 +32,7 @@ h1,h2,h3{margin:0}
 
 /* ===== Home ===== */
 .hero{background:var(--navy);color:#fff;padding:calc(34px + env(safe-area-inset-top,0px)) 20px 22px}
-.hero h1{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.hero h1{font-size:34px;font-weight:800;letter-spacing:-.02em;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .hero p{margin:4px 0 0;color:#b9c8d0}
 .stripe{display:flex;height:6px;flex:none}
 .stripe i{flex:1;transform-origin:left;animation:grow .5s ease backwards}
@@ -126,12 +126,16 @@ h1,h2,h3{margin:0}
 #filters button.on{background:#14232d;color:#fff}
 #filters i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
 
-#end{position:absolute;inset:0;background:#14232de6;display:grid;place-items:center;padding:20px;z-index:1;overflow:hidden}
-#end .box{position:relative;background:var(--card);border-radius:16px;padding:22px 18px;width:100%;max-width:380px;text-align:center;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+#end,#egg{position:absolute;inset:0;background:#14232de6;display:grid;place-items:center;padding:20px;z-index:1;overflow:hidden}
+#end .box,#egg .box{position:relative;background:var(--card);border-radius:16px;padding:22px 18px;width:100%;max-width:380px;text-align:center;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
 #end h3{font-size:22px}
-#end .box button{display:block;width:100%;margin-top:9px}
+#egg{position:fixed;z-index:4}
+#egg h3{font-size:26px;margin-bottom:8px}
+#egg small{display:block;font-size:15px;font-weight:600;color:var(--mut)}
+#end .box button,#egg .box button{display:block;width:100%;margin-top:9px}
 @keyframes pop{from{transform:scale(.8);opacity:0}}
-#confetti i{position:absolute;top:-30px;width:6px;height:22px;border-radius:3px;animation:fall linear forwards}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti i{position:absolute;top:-30px;width:6px;height:22px;border-radius:3px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 
 /* ===== Pannelli laterali ===== */
@@ -198,7 +202,7 @@ mark{background:var(--signal);color:#14232d;border-radius:3px}
 
 @media (prefers-reduced-motion:reduce){
   *,*:before,*:after{animation:none!important;transition:none!important}
-  #confetti{display:none}
+  .confetti{display:none}
 }
 
 .find{display:flex;gap:8px;margin-bottom:12px}

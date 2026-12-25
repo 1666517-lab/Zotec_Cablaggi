@@ -4,5 +4,11 @@
   "nome": "Quadro AC trifase con backup",
   "elenco": "manuale-elenco-quadro-ac.pdf",
   "v": 1
+ },
+ {
+  "file": "quadro-monofase-backup.json",
+  "nome": "Quadro AC monofase con backup",
+  "elenco": "manuale-elenco-quadro-monofase.pdf",
+  "v": 1
  }
 ]

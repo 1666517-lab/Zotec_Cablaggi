@@ -2,12 +2,12 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Cantiere FV</title>
+<title>Zotec - Cablaggi</title>
 <meta name="claude:search" content="App da cantiere per installatori di impianti fotovoltaici. Ci sono la guida al cablaggio dei quadri passo per passo, gli elenchi dei collegamenti da spuntare, i manuali PDF, una ricerca in tutta l’app e i calcolatori di cavi, protezioni e stringhe, anche senza rete.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14232d">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cantiere">
+<meta name="apple-mobile-web-app-title" content="Zotec">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="stile.css">
@@ -17,8 +17,8 @@
 <!-- ===== Schermata principale ===== -->
 <section class="screen" id="home">
   <header class="hero">
-    <h1>Cantiere FV</h1>
-    <p>Schemi dei quadri e manuali, anche senza rete</p>
+    <h1>Zotec - Cablaggi</h1>
+    <p>Schemi, quadri e manuali for dummies</p>
   </header>
   <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <main class="page">
@@ -55,7 +55,7 @@
   </div>
   <nav id="nav"><button id="azzera" class="small" aria-label="Azzera la guida"></button><button id="prev">Indietro</button><button id="done">Fatto, avanti</button><button id="next">Salta</button><button id="termina" class="small" aria-label="Termina la guida"></button></nav>
   <div id="end" hidden>
-    <div id="confetti" aria-hidden="true"></div>
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
     <div class="box">
       <h3 id="end-title"></h3>
       <p id="end-text"></p>
@@ -159,6 +159,14 @@
   <h3 id="head"></h3>
   <div id="list"></div>
 </aside>
+
+<div id="egg" role="dialog" aria-modal="true" aria-labelledby="egg-title" hidden>
+  <div id="eggfetti" class="confetti" aria-hidden="true"></div>
+  <div class="box">
+    <h3 id="egg-title"><small>powered by</small> Luca Gualandri</h3>
+    <button class="primary">Chiudi</button>
+  </div>
+</div>
 
 <div id="update" hidden><span>App aggiornata</span><button>Ricarica</button></div>
 <script src="app.js"></script>
